@@ -1,0 +1,15 @@
+
+version: 2
+
+sources:
+  - name: retail_raw
+    description: Raw data ingested from the Supabase retail database
+    schema: staging
+    tables:
+      - name: categories
+      - name: customers
+      - name: addresses
+      - name: products
+      - name: orders
+      - name: order_items
+      - name: payments
