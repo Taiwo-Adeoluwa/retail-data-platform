@@ -158,7 +158,7 @@ The pipeline was executed twice successfully.
 
 - All seven tables completed successfully.
 - The pipeline used incremental extraction for five tables.
-- 74 records were extracted and loaded across the seven tables.
+- 72 records were extracted and loaded across the seven tables.
 - Existing records were updated or ignored through primary-key-based upsert operations where appropriate.
 
 The warehouse was checked after the second execution and still contained exactly 85 records, confirming that repeated execution did not create duplicates.
