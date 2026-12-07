@@ -2,10 +2,79 @@
 import uuid
 
 import pandas as pd
-from sqlalchemy import text
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    Date,
+    DateTime,
+    Integer,
+    MetaData,
+    Numeric,
+    Text,
+    text,
+)
 from sqlalchemy.engine import Engine
 
 from src.extract import SOURCE_TABLES
+
+
+# Explicit PostgreSQL types based on the source schema.
+SOURCE_COLUMN_TYPES = {
+    # Categories
+    "category_id": Integer(),
+    "category_name": Text(),
+    "description": Text(),
+
+    # Customers
+    "customer_id": BigInteger(),
+    "first_name": Text(),
+    "last_name": Text(),
+    "email": Text(),
+    "phone": Text(),
+    "signup_date": Date(),
+    "is_active": Boolean(),
+
+    # Addresses
+    "address_id": BigInteger(),
+    "address_type": Text(),
+    "address_line": Text(),
+    "city": Text(),
+    "state": Text(),
+    "country": Text(),
+    "postal_code": Text(),
+    "is_default": Boolean(),
+
+    # Products
+    "product_id": BigInteger(),
+    "sku": Text(),
+    "product_name": Text(),
+    "unit_price": Numeric(),
+    "cost_price": Numeric(),
+
+    # Orders
+    "order_id": BigInteger(),
+    "shipping_address_id": BigInteger(),
+    "order_date": DateTime(timezone=True),
+    "status": Text(),
+    "total_amount": Numeric(),
+
+    # Order items
+    "order_item_id": BigInteger(),
+    "quantity": Integer(),
+    "discount_pct": Numeric(),
+
+    # Payments
+    "payment_id": BigInteger(),
+    "payment_method": Text(),
+    "payment_status": Text(),
+    "amount": Numeric(),
+    "transaction_ref": Text(),
+    "paid_at": DateTime(timezone=True),
+
+    # Shared timestamp columns
+    "created_at": DateTime(timezone=True),
+    "updated_at": DateTime(timezone=True),
+}
 
 
 def load_dataframe(
@@ -15,10 +84,10 @@ def load_dataframe(
     primary_key_columns: list[str],
 ) -> int:
     """
-    Load a DataFrame into the staging schema.
+    Load a DataFrame into the warehouse staging schema.
 
-    Uses PostgreSQL upsert logic to prevent duplicate records
-    when the same source data is loaded more than once.
+    Uses explicit PostgreSQL data types and ON CONFLICT
+    upsert logic to prevent duplicate records.
     """
 
     if table_name not in SOURCE_TABLES:
@@ -42,6 +111,22 @@ def load_dataframe(
 
     if dataframe[primary_key_columns].isnull().any().any():
         raise ValueError("Primary key columns cannot contain NULL values")
+
+    unknown_columns = [
+        column for column in dataframe.columns
+        if column not in SOURCE_COLUMN_TYPES
+    ]
+
+    if unknown_columns:
+        raise ValueError(
+            f"No PostgreSQL data type configured for columns: "
+            f"{unknown_columns}"
+        )
+
+    column_types = {
+        column: SOURCE_COLUMN_TYPES[column]
+        for column in dataframe.columns
+    }
 
     temporary_table = f"tmp_{table_name}_{uuid.uuid4().hex[:8]}"
     schema = "staging"
@@ -87,13 +172,14 @@ def load_dataframe(
 
     with engine.begin() as connection:
 
-        # Load extracted records into a temporary staging table.
+        # Create the temporary table with explicit PostgreSQL types.
         dataframe.to_sql(
             temporary_table,
             con=connection,
             schema=schema,
             if_exists="fail",
             index=False,
+            dtype=column_types,
         )
 
         # Create the permanent staging table on its first load.
