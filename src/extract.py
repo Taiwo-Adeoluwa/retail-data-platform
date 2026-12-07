@@ -6,8 +6,6 @@ import pandas as pd
 from sqlalchemy import MetaData, Table, URL, create_engine, select
 from sqlalchemy.engine import Engine
 
-from src.config import BASE_DIR
-
 
 SOURCE_SCHEMA = "shop"
 
@@ -25,7 +23,7 @@ DEFAULT_CHUNK_SIZE = 10_000
 
 
 def get_source_engine() -> Engine:
-    """Create a connection engine for the read-only source database."""
+    """Create a secure connection to the read-only source database."""
 
     required_variables = [
         "SOURCE_HOST",
@@ -56,6 +54,7 @@ def get_source_engine() -> Engine:
 
     return create_engine(
         connection_url,
+        connect_args={"sslmode": "require"},
         pool_pre_ping=True,
         pool_size=3,
         max_overflow=2,
@@ -72,7 +71,7 @@ def extract_table(
     Extract a source table in chunks.
 
     If updated_after is provided and the table has an updated_at
-    column, only records updated after that timestamp are returned.
+    column, records updated at or after that timestamp are returned.
     """
 
     if table_name not in SOURCE_TABLES:
@@ -99,7 +98,7 @@ def extract_table(
             )
 
         query = query.where(
-            source_table.c.updated_at > updated_after
+            source_table.c.updated_at >= updated_after
         )
 
     with engine.connect() as connection:
