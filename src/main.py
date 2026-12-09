@@ -5,8 +5,8 @@ import pandas as pd
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError, OperationalError
 
-from src.db import get_warehouse_engine
-from src.extract import SOURCE_TABLES, get_source_engine, extract_table
+from src.db import get_official_source_engine, get_warehouse_engine
+from src.extract import SOURCE_TABLES, extract_table
 from src.logger import get_logger
 from src.load import load_dataframe
 
@@ -139,18 +139,47 @@ def finish_run(
 
 
 def process_table(source_engine, warehouse_engine, table_name):
-    """Extract and load a table, returning counts and its latest watermark."""
+    """Extract and load a table, returning its safe latest watermark."""
 
     extracted_count = 0
     loaded_count = 0
     latest_watermark = None
 
+    # Get the authoritative current time from the source database.
+    with source_engine.connect() as connection:
+        source_now = connection.execute(
+            text("SELECT CURRENT_TIMESTAMP")
+        ).scalar_one()
+
     if table_name in FULL_LOAD_TABLES:
         updated_after = None
         load_type = "full"
+
     else:
-        updated_after = get_watermark(warehouse_engine, table_name)
-        load_type = "incremental" if updated_after is not None else "initial full"
+        stored_watermark = get_watermark(
+            warehouse_engine,
+            table_name,
+        )
+
+        if stored_watermark is not None and stored_watermark > source_now:
+            # Recover from a previously saved future watermark.
+            updated_after = source_now
+            latest_watermark = source_now
+
+            logger.warning(
+                "Future watermark detected for %s. "
+                "Using source database time instead: %s",
+                table_name,
+                source_now,
+            )
+        else:
+            updated_after = stored_watermark
+
+        load_type = (
+            "incremental"
+            if updated_after is not None
+            else "initial full"
+        )
 
     logger.info(
         "Starting %s load for %s | Watermark: %s",
@@ -171,11 +200,17 @@ def process_table(source_engine, warehouse_engine, table_name):
             chunk_watermark = chunk["updated_at"].max()
 
             if pd.notna(chunk_watermark):
+                # Never advance the watermark beyond source database time.
+                safe_chunk_watermark = min(
+                    chunk_watermark,
+                    source_now,
+                )
+
                 if (
                     latest_watermark is None
-                    or chunk_watermark > latest_watermark
+                    or safe_chunk_watermark > latest_watermark
                 ):
-                    latest_watermark = chunk_watermark
+                    latest_watermark = safe_chunk_watermark
 
         logger.info(
             "Extracted %s records from %s",
@@ -239,11 +274,7 @@ def process_table_with_retries(
                 extracted_count,
                 loaded_count,
                 table_name=table_name,
-                watermark=(
-                    latest_watermark
-                    if table_name not in FULL_LOAD_TABLES
-                    else None
-                ),
+                watermark=latest_watermark,
             )
 
             logger.info(
@@ -295,7 +326,7 @@ def main():
     warehouse_engine = None
 
     try:
-        source_engine = get_source_engine()
+        source_engine = get_official_source_engine()
         warehouse_engine = get_warehouse_engine()
 
         logger.info("Database connections initialized")

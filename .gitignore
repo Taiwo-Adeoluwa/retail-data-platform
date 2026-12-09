@@ -27,3 +27,6 @@ dbt_project/profiles.yml
 .idea/
 .DS_Store
 Thumbs.db
+
+# Local distribution archive
+/retail-data-platform.zip

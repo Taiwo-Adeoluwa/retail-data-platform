@@ -1,20 +1,16 @@
-
-from dotenv import load_dotenv
 from sqlalchemy import text
 
-from src.extract import SOURCE_TABLES, get_source_engine
-
-
-load_dotenv()
+from src.db import get_official_source_engine
+from src.extract import SOURCE_TABLES
 
 
 def main():
-    engine = get_source_engine()
+    engine = get_official_source_engine()
 
     try:
         with engine.connect() as connection:
-            print("\nSOURCE DATABASE DIAGNOSTICS")
-            print("---------------------------")
+            print("\nOFFICIAL SOURCE DATABASE DIAGNOSTICS")
+            print("------------------------------------")
 
             current_user = connection.execute(
                 text("SELECT current_user")

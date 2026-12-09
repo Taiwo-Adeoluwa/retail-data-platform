@@ -27,3 +27,10 @@ WAREHOUSE_PORT = int(os.getenv("WAREHOUSE_PORT", "5432"))
 WAREHOUSE_DB = get_required_env("WAREHOUSE_DB")
 WAREHOUSE_USER = get_required_env("WAREHOUSE_USER")
 WAREHOUSE_PASSWORD = get_required_env("WAREHOUSE_PASSWORD")
+
+# Official capstone source database configuration
+OFFICIAL_SOURCE_HOST = get_required_env("OFFICIAL_SOURCE_HOST")
+OFFICIAL_SOURCE_PORT = int(os.getenv("OFFICIAL_SOURCE_PORT", "5432"))
+OFFICIAL_SOURCE_DB = get_required_env("OFFICIAL_SOURCE_DB")
+OFFICIAL_SOURCE_USER = get_required_env("OFFICIAL_SOURCE_USER")
+OFFICIAL_SOURCE_PASSWORD = get_required_env("OFFICIAL_SOURCE_PASSWORD")

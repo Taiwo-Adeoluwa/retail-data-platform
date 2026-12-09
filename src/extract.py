@@ -1,9 +1,8 @@
 
-import os
 from typing import Iterator
 
 import pandas as pd
-from sqlalchemy import MetaData, Table, URL, create_engine, select
+from sqlalchemy import MetaData, Table, select
 from sqlalchemy.engine import Engine
 
 
@@ -20,45 +19,6 @@ SOURCE_TABLES = [
 ]
 
 DEFAULT_CHUNK_SIZE = 10_000
-
-
-def get_source_engine() -> Engine:
-    """Create a secure connection to the read-only source database."""
-
-    required_variables = [
-        "SOURCE_HOST",
-        "SOURCE_DB",
-        "SOURCE_USER",
-        "SOURCE_PASSWORD",
-    ]
-
-    missing = [
-        name for name in required_variables
-        if not os.getenv(name)
-    ]
-
-    if missing:
-        raise ValueError(
-            "Missing source database settings: "
-            + ", ".join(missing)
-        )
-
-    connection_url = URL.create(
-        drivername="postgresql+psycopg2",
-        username=os.getenv("SOURCE_USER"),
-        password=os.getenv("SOURCE_PASSWORD"),
-        host=os.getenv("SOURCE_HOST"),
-        port=int(os.getenv("SOURCE_PORT", "5432")),
-        database=os.getenv("SOURCE_DB"),
-    )
-
-    return create_engine(
-        connection_url,
-        connect_args={"sslmode": "require"},
-        pool_pre_ping=True,
-        pool_size=3,
-        max_overflow=2,
-    )
 
 
 def extract_table(

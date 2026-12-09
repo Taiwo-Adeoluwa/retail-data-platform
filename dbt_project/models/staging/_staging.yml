@@ -65,11 +65,13 @@ models:
           - accepted_values:
               arguments:
                 values:
-                  - delivered
+                  - complete
+                  - completed
                   - cancelled
-                  - shipped
                   - processing
                   - pending
+                  - refunded
+                  - shipped
 
   - name: stg_order_items
     columns:
@@ -112,14 +114,14 @@ models:
                   - card
                   - bank_transfer
                   - ussd
-                  - cash_on_delivery
+                  - pay_on_delivery
+                  - wallet
       - name: payment_status
         data_tests:
           - accepted_values:
               arguments:
                 values:
                   - successful
-                  - completed
-                  - paid
                   - failed
                   - pending
+                  - refunded
